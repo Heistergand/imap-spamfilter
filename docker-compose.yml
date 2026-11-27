@@ -15,12 +15,12 @@ services:
     restart: unless-stopped
     logging: *log-rotate
     volumes:
-      - /mnt/user/appdata/spamfilter/redis:/data
+      - /opt/docker/imap-spamfilter/appdata/redis:/data
       # Server config dir (persistence, memory cap, requirepass) is
       # rendered into redis-config/ by unraid/bootstrap.sh - run that
       # script before bringing the stack up. A directory is mounted,
       # not the single file, so Unraid's template path mapping is happy.
-      - /mnt/user/appdata/spamfilter/redis-config:/usr/local/etc/redis:ro
+      - /opt/docker/imap-spamfilter/appdata/redis-config:/usr/local/etc/redis:ro
     command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
     networks: [spamnet]
 
@@ -40,8 +40,8 @@ services:
     # worker-controller.inc is rendered on the host by bootstrap.sh
     # before this container starts, so no entrypoint override is needed.
     volumes:
-      - /mnt/user/appdata/spamfilter/rspamd/local.d:/etc/rspamd/local.d:ro
-      - /mnt/user/appdata/spamfilter/rspamd/data:/var/lib/rspamd
+      - /opt/docker/imap-spamfilter/appdata/rspamd/local.d:/etc/rspamd/local.d:ro
+      - /opt/docker/imap-spamfilter/appdata/rspamd/data:/var/lib/rspamd
     networks: [spamnet]
 
   spamfilter:
@@ -52,9 +52,10 @@ services:
     logging: *log-rotate
     depends_on: [spamfilter-rspamd]
     volumes:
-      - /mnt/user/appdata/spamfilter/accounts.yml:/app/accounts.yml:ro
-      - /mnt/user/appdata/spamfilter/state:/state
+      - /opt/docker/imap-spamfilter/appdata/accounts.yml:/app/accounts.yml:ro
+      - /opt/docker/imap-spamfilter/appdata/state:/state
     environment:
+      - DASHBOARD_COOKIE_SECURE=1
       - RSPAMD_SCAN_URL=http://spamfilter-rspamd:11333/checkv2
       - RSPAMD_LEARN_URL=http://spamfilter-rspamd:11334
       - RSPAMD_PASSWORD=${RSPAMD_PASSWORD:-}
@@ -70,8 +71,8 @@ services:
       # - DASHBOARD_USERS=${DASHBOARD_USERS:-}
       # - DASHBOARD_USER=${DASHBOARD_USER:-}
       # - DASHBOARD_PASSWORD=${DASHBOARD_PASSWORD:-}
-    # ports:
-    #   - "8080:8080"
+    ports:
+      - "127.0.0.1:8080:8080"
     # Healthcheck baked into the image (see filter/Dockerfile). Compose
     # used to shadow it with a shell-string form that broke under Unraid
     # `--health-cmd`; the image definition works the same everywhere.
@@ -80,4 +81,4 @@ services:
 networks:
   spamnet:
     name: spamnet
-    driver: bridge
+    external: true
